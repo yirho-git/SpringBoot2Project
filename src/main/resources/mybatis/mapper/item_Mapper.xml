@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="kr.or.ddit.controller.chapt09.item01.mapper.IItemMapper">
+	<insert id="register" parameterType="kr.or.ddit.vo.Item">
+		insert into item(
+			item_id, item_name, price, description, picture_url
+		)values(
+			seq_item.nextval, #{itemName}, #{price}, #{description}, #{pictureURL}
+		)
+	</insert>
+	
+	<select id="list" resultType="kr.or.ddit.vo.Item">
+		select
+			item_id, item_name, price, description, picture_url
+		from item
+		order by item_id desc
+	</select>
+	
+	<select id="read" parameterType="int" resultType="kr.or.ddit.vo.Item">
+		select
+			item_id, item_name, price, description, picture_url
+		from item
+		where item_id = #{itemId}
+	</select>
+	
+	<select id="getPicture" parameterType="int" resultType="string">
+		select
+			picture_url
+		from item
+		where item_id = #{itemId}
+	</select>
+	
+	<update id="modify" parameterType="kr.or.ddit.vo.Item">
+		update item
+		set
+			item_name = #{itemName},
+			price = #{price},
+			description = #{description},
+			picture_url = #{pictureURL}
+		where item_id = #{itemId}
+	</update>
+	
+	<delete id="remove" parameterType="int">
+		delete from item
+		where item_id = #{itemId}
+	</delete>
+</mapper>
