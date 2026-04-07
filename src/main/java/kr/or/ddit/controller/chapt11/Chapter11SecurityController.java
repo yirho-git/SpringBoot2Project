@@ -323,9 +323,69 @@ public class Chapter11SecurityController {
     *
     *  11. 스프링 시큐리티 표현식
     *
+    *       - 스프링 시큐리티 표현식을 이용하면 인증 및 권한 정보에 따라 화면을 동적으로 구성할 수 있고 로그인 한 사용자
+    *         정보를 보여 줄 수도 있습니다.
+    *
+    *       # 공동 표현식
+    *       - hasRole([role]) : 해당 롤이 있으면 true
+    *       - hasAnyRole([role1, role2]) : 여러 롤들 중에서 하나라도 해당하는 롤이 있으면 true
+    *       - principal : 인증된 사용자 정보(UserDetails 인터페이스를 구현한 클래스의 객체)를 의미
+    *       - authentication : 인증된 사용자의 인증 정보(Authentication 인터페이스를 구현한 클래스의 객체)를 의미
+    *       - permitAll : 모든 사용자에게 허용
+    *       - denyAll : 모든 사용자에게 거부
+    *       - isAnonymous() : 익명의 사용자의 경우 (로그인을 하지 않은 경우도 해당)
+    *       - isAuthenticated() : 인증된 사용자면 true
+    *       - isFullyAuthnticated() : Remember-me로 인증된 것이 아닌 일반적인 방법으로 인증된 사용자인 경우 true
+    *
+    *       # 표현식 사용
+    *       - 표현식을 이용하여 동적 화면 구성
+    *           > home.jsp 수정
+    *       - 로그인 한 사용자 정보 보여주기
+    *           > board/register.jsp 수정
+    *           > notice/register.jsp 수정
+    *
+    *       - 사용해 보기
+    *           > <sec:authentication property=""/>
+    *           > <sec:authorize access=""/>
+    *
     *  12. 자동 로그인
     *
+    *       - 로그인하면 특정 시간 동안 다시 로그인 할 필요가 없는 기능입니다.
+    *       - 스프링 시큐리티는 메모리나 데이터베이스를 사용하여 처리합니다.
+    *
+    *       # 환경 설정
+    *       - 데이터베이스 준비
+    *           > persistent_logins 테이블
+    *       - 로그인 페이지 수정
+    *           > loginForm.jsp 수정
+    *           > remember-me 체크박스 추가
+    *       - 시큐리티 Config 설정
+    *           > protected PersistentTokenRepository persistentTokenRepository() 등록
+    *           > protected SecurityFilterChain filterChain(HttpSecurity http)
+    *           > filterChain 메소드 안에서 .rememberMe()
+    *           > .rememberMe((config) -> config.tokenValiditySecond(86400).
+    *                                           tokenRepository(persistentTokenRepository()));
+    *                                           .deleteCookies("remember-me") 추가
+    *
     *  13. 스프링 시큐리티 어노테이션
+    *
+    *       - 스프링 시큐리티는 어노테이션을 사용하여 필요한 설정을 추가할 수 있습니다.
+    *           > @Secured : 스프링 스큐리티 모듈을 지원하기 위한 어노테이션으로 초기부터 사용되었다.
+    *           > @PreAuthorize : 메소드가 실행되기 전에 적용할 접근 정책을 지정할 때 사용합니다.
+    *           > @PostAuthorize : 메소드가 실행한 후에 적용할 접근 정책을 지정할 때 사용합니다.
+    *
+    *       # 환경 설정
+    *       - 시큐리티 Config 설정
+    *           > SecurityConfig 클래스에 @EnableMethodSecurity 어노테이션 추가
+    *           > protected SecurityFilterChain(HttpSecurity http)
+    *           > .authorizeHttpRequest() 부분 주석
+    *
+    *       - 어노테이션 적용
+    *           > BoardController 클래스의 register() 메소드에 @PreAuthorize 어노테이션 설정
+    *           > NoticeController 클래스의 register() 메소드에 @PreAuthorize 어노테이션 설정
+    *
+    *
+    *
     */
 
 

@@ -14,6 +14,7 @@
     <form action="/login" method="post">
         username : <input type="text" name="username"/><br/>
         password : <input type="text" name="password"/><br/>
+        <input type="checkbox" name="remember-me"/> Remember me
         <input type="submit" value="로그인"/>
         <sec:csrfInput/>
     </form>

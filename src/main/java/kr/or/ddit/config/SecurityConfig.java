@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -24,11 +25,17 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
+import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
+
+import javax.sql.DataSource;
 
 // @Configuration 어노테이션은 스프링 설정 클래스, 해당 클래스를 싱글톤을 적용하여 하나의 인스턴스로 관리하면
 // Bean 등록을 위해 설정합니다.
 // @EnableWebSercurity 어노테이션은 스프링 시큐리티를 활성화하고 보안 설정을 구성하는데 사용하며, 시큐리티 필터 체인을
 // 생성하여 시큐리티 구성을 돕는다
+// @EnableMethodSecurity 어노테이션은 요청을 처리하기 위한 타겟(메소드)에 권한을 설정하기 위해 설정한다
+// (@PreAuthorize, @PostAuthorize 사용)
 @Slf4j
 @Configuration
 @EnableWebSecurity
@@ -36,6 +43,10 @@ public class SecurityConfig {
 
     @Autowired
     private CustomUserDetailsService customUserDetailsService;
+
+    // application.properties에 설정한 dataSource DI
+    @Autowired
+    private DataSource dataSource;
 
     @Bean
     protected SecurityFilterChain filterChain(HttpSecurity http) {
@@ -48,17 +59,18 @@ public class SecurityConfig {
         // 따라서 서버에 인증정보를 저장하지 않기 때문에 굳이 불필요한 csrf코드들을 작성할 필요가 없습니다.
         // 그런데 form인증 방식의 시큐리티 설정은 csrf 토큰을 꼭 보내야만 서버는 해당 요청이 서버가 발급해준 csrf
         // token인증을 인식해 발급한 사용자가 요청한 요청이구나 인식하고 서버에서 요청을 받아들여줍니다.
-        // http.csrf((csrf -> csrf.disable())); // csrf비활성화 (세션기반이지만 비활성화로 두고 할 수도 있음)
+        http.csrf((csrf -> csrf.disable())); // csrf비활성화 (세션기반이지만 비활성화로 두고 할 수도 있음)
         http.authorizeHttpRequests(
                 (authorize) -> authorize.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ASYNC).permitAll()
                         .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
                         .requestMatchers("/resources/**").permitAll()
                         // 시큐리티 일반게시판 목록, 공지게시판 목록 모두 접근 가능
-                        .requestMatchers("/security/board/list", "/security/notice/list").permitAll()
-                        // 일반게시판 등록은 회원과 관리자만 접근 가능
-                        .requestMatchers("/security/board/register").hasAnyRole("MEMBER", "ADMIN")
-                        // 공지사항 등록은 관리자만 접근 가능
-                        .requestMatchers("/security/notice/register").hasRole("ADMIN")
+//                        .requestMatchers("/security/board/list", "/security/notice/list").permitAll()
+//                        // 일반게시판 등록은 회원과 관리자만 접근 가능
+//                        .requestMatchers("/security/board/register").hasAnyRole("MEMBER", "ADMIN")
+//                        // 공지사항 등록은 관리자만 접근 가능
+//                        .requestMatchers("/security/notice/register").hasRole("ADMIN")
+                        .requestMatchers("/jwt/**").permitAll()
                         .requestMatchers("/").permitAll() // root main 전체 허용
 //                                .anyRequest().authenticated()// 다른 요청은 인증된 사용만 접근 가능
                         .anyRequest().permitAll()
@@ -91,9 +103,14 @@ public class SecurityConfig {
                         logout.logoutUrl("/logout")
                                 .invalidateHttpSession(true)
                                 .logoutSuccessUrl("/login")
-                                .deleteCookies("JSESSIONID")
+                                .deleteCookies("JSESSIONID", "remember-me")
         );
 
+        // 12. 자동 로그인 처리
+        http.rememberMe((config) ->
+                config.tokenValiditySeconds(864000)
+                        .tokenRepository(persistentTokenRepository())
+        );
         return http.build();
     }
 
@@ -143,5 +160,25 @@ public class SecurityConfig {
     @Bean
     protected PasswordEncoder passwordEncoder(){
         return new BCryptPasswordEncoder();
+    }
+
+    // 12. 자동 로그인 설정
+    // remember-me 데이터베이스 연결
+    @Bean
+    protected PersistentTokenRepository persistentTokenRepository(){
+        JdbcTokenRepositoryImpl tokenRepository = new JdbcTokenRepositoryImpl();
+        tokenRepository.setDataSource(dataSource);
+
+        // 자동 로그인 처리시에는 자동 로그인 정보를 기록할 테이블 정보가 있어야합니다.
+        try{
+            // 직접 만들어서 설정할 수도 있지만, 시큐리티가 자동으로 관련 테이블 정보를 create합니다.
+           tokenRepository.getJdbcTemplate().execute(JdbcTokenRepositoryImpl.CREATE_TABLE_SQL);
+        }catch(BadSqlGrammarException e){
+            log.error("persistent_logins 테이블이 이미 존재합니다.");
+        }catch (Exception e){
+            log.error("자동 로그인 테이블 생성 중, 에러 발생!");
+        }
+
+        return  tokenRepository;
     }
 }
